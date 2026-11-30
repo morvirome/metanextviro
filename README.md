@@ -62,7 +62,7 @@ nextflow run metanextviro \
   --reads_dir ./raw_fastqs \
   --samplesheet samplesheet.csv
 
-# 2. Download and index default viral reference databases (~4.0 GB full_viral preset)
+# 2. Download and index default viral reference databases (~3.78 GB download / ~20.09 GB disk, full_viral preset)
 nextflow run metanextviro \
   --setup_databases \
   --db_dir ~/.metanextviro/dbs \
@@ -139,7 +139,7 @@ Full operational guides, parameter tables, algorithmic details, and a downloadab
 ## Testing
 
 ```bash
-# Python unit test suite (35 tests)
+# Python unit test suite (36 tests)
 python -m unittest discover -s tests -v
 
 # Local end-to-end smoke test (uses synthetic reads and databases in a temporary directory)

@@ -81,42 +81,42 @@ PRESETS = {
 
 COMPONENT_INFO = {
     'taxonomy': {
-        'approx_size': '~65 MB download',
+        'approx_size': '~0.07 GB download, ~1.44 GB disk',
         'description': 'NCBI taxdump + local ETE3 taxa.sqlite + nodes.dmp/names.dmp',
         'required_bins': [],
     },
     'refseq_viral_blastn': {
-        'approx_size': '~180 MB download',
+        'approx_size': '~0.17 GB download, ~0.14 GB disk',
         'description': 'NCBI RefSeq viral genomic nucleotide BLAST database (with taxids)',
         'required_bins': ['makeblastdb'],
     },
     'nt_viruses': {
-        'approx_size': '~12-18 GB download',
+        'approx_size': '~14.21 GB download, ~64.06 GB disk',
         'description': 'Full NCBI GenBank nt_viruses BLAST database via update_blastdb.pl',
         'required_bins': ['update_blastdb.pl'],
     },
     'refseq_viral_protein': {
-        'approx_size': '~160 MB download',
+        'approx_size': '~0.10 GB download, ~0.34 GB disk',
         'description': 'NCBI RefSeq viral protein DIAMOND DB (with taxids) + phylogeny hallmark refs',
         'required_bins': ['diamond'],
     },
     'vog_hmm': {
-        'approx_size': '~150 MB download',
+        'approx_size': '~0.54 GB download, ~9.28 GB disk',
         'description': 'VOGDB viral profile-HMM database + LCA taxonomic lineage mapping table',
         'required_bins': [],
     },
     'kraken2_viral': {
-        'approx_size': '~550 MB download',
+        'approx_size': '~0.55 GB download, ~1.15 GB disk',
         'description': 'Pre-built Kraken2 RefSeq viral index (k2_viral)',
         'required_bins': [],
     },
     'checkv': {
-        'approx_size': '~1.5 GB download',
+        'approx_size': '~1.57 GB download, ~6.37 GB disk',
         'description': 'CheckV viral genome completeness & contamination database',
         'required_bins': [],
     },
     'genomad': {
-        'approx_size': '~1.4 GB download',
+        'approx_size': '~0.78 GB download, ~1.37 GB disk',
         'description': 'geNomad marker + neural network virus/plasmid database',
         'required_bins': [],
     },
@@ -185,6 +185,23 @@ def download_from_mirrors(urls, dest_path, retries=3):
         except Exception as exc:
             last_err = exc
     raise RuntimeError(f'All download mirrors failed for {dest_path}: {last_err}')
+
+
+def cleanup_compressed_archives(directory):
+    """Remove top-level .tar.gz, .tgz, .gz, and .md5 source archives once extraction and indexing complete."""
+    target = Path(directory)
+    if not target.is_dir():
+        return 0
+    removed_bytes = 0
+    for entry in sorted(target.iterdir()):
+        if entry.is_file() and entry.name.endswith(('.tar.gz', '.tgz', '.gz', '.tar.gz.md5', '.gz.md5')):
+            try:
+                removed_bytes += entry.stat().st_size
+            except OSError:
+                pass
+            entry.unlink(missing_ok=True)
+            print(f'  [cleanup] Removed source archive {entry.name}')
+    return removed_bytes
 
 
 def safe_tar_extract(tar, member, path):
@@ -399,6 +416,7 @@ def setup_taxonomy(db_dir, force=False):
     names_path = tax_dir / 'names.dmp'
     merged_path = tax_dir / 'merged.dmp'
     if not force and sqlite_path.is_file() and sqlite_path.stat().st_size > 1024 and nodes_path.is_file() and names_path.is_file():
+        cleanup_compressed_archives(tax_dir)
         print('[taxonomy] Already built; skipping.')
         return sqlite_path
 
@@ -429,6 +447,7 @@ def setup_taxonomy(db_dir, force=False):
         print('  [build] Building Krona taxonomy.tab via ktUpdateTaxonomy.sh --only-build --preserve...')
         run_cmd([krona_update, '--only-build', '--preserve', str(tax_dir)])
 
+    cleanup_compressed_archives(tax_dir)
     (tax_dir / '.completed').write_text(datetime.now(timezone.utc).isoformat() + '\n')
     return sqlite_path
 
@@ -438,6 +457,7 @@ def setup_refseq_viral_blastn(db_dir, threads=4, force=False):
     db_prefix = out_dir / 'refseq_viral_genomic'
     marker = out_dir / '.completed'
     if not force and marker.is_file():
+        cleanup_compressed_archives(out_dir)
         print('[refseq_viral_blastn] Already built; skipping.')
         return db_prefix
 
@@ -479,6 +499,7 @@ def setup_refseq_viral_blastn(db_dir, threads=4, force=False):
         '-out', db_prefix,
     ])
     combined_fna.unlink(missing_ok=True)
+    cleanup_compressed_archives(out_dir)
     marker.write_text(datetime.now(timezone.utc).isoformat() + '\n')
     return db_prefix
 
@@ -487,10 +508,12 @@ def setup_nt_viruses(db_dir, threads=4, force=False):
     out_dir = db_dir / 'nt_viruses'
     marker = out_dir / '.completed'
     if not force and marker.is_file():
+        cleanup_compressed_archives(out_dir)
         print('[nt_viruses] Already downloaded; skipping.')
         return out_dir / 'nt_viruses'
     out_dir.mkdir(parents=True, exist_ok=True)
     run_cmd(['update_blastdb.pl', '--decompress', '--num_threads', str(threads), 'nt_viruses'], cwd=out_dir)
+    cleanup_compressed_archives(out_dir)
     marker.write_text(datetime.now(timezone.utc).isoformat() + '\n')
     return out_dir / 'nt_viruses'
 
@@ -500,6 +523,7 @@ def setup_refseq_viral_protein(db_dir, threads=4, force=False):
     dmnd_path = out_dir / 'refseq_viral_proteins.dmnd'
     refs_faa = out_dir / 'refseq_hallmark_refs.faa'
     if not force and dmnd_path.is_file() and refs_faa.is_file():
+        cleanup_compressed_archives(out_dir)
         print('[refseq_viral_protein] Already built; skipping.')
         return dmnd_path, refs_faa
 
@@ -562,6 +586,7 @@ def setup_refseq_viral_protein(db_dir, threads=4, force=False):
         cmd.extend(['--taxonmap', acc2taxid, '--taxonnodes', nodes_dmp, '--taxonnames', names_dmp])
     run_cmd(cmd)
     combined_faa.unlink(missing_ok=True)
+    cleanup_compressed_archives(out_dir)
     (out_dir / '.completed').write_text(datetime.now(timezone.utc).isoformat() + '\n')
     return dmnd_path, refs_faa
 
@@ -603,6 +628,7 @@ def setup_vog_hmm(db_dir, force=False):
     hmm_path = out_dir / 'vog_hallmarks.hmm'
     tax_tsv = out_dir / 'vog_hmm_taxonomy.tsv'
     if not force and hmm_path.is_file() and tax_tsv.is_file():
+        cleanup_compressed_archives(out_dir)
         print('[vog_hmm] Already built; skipping.')
         return hmm_path, tax_tsv
 
@@ -630,6 +656,7 @@ def setup_vog_hmm(db_dir, force=False):
     merge_vog_taxonomy_tables(ann_gz, lca_gz, tax_tsv)
     if shutil.which('hmmpress'):
         run_cmd(['hmmpress', '-f', hmm_path])
+    cleanup_compressed_archives(out_dir)
     (out_dir / '.completed').write_text(datetime.now(timezone.utc).isoformat() + '\n')
     return hmm_path, tax_tsv
 
@@ -637,6 +664,7 @@ def setup_vog_hmm(db_dir, force=False):
 def setup_kraken2_viral(db_dir, force=False):
     out_dir = db_dir / 'kraken2_viral'
     if not force and (out_dir / 'hash.k2d').is_file() and (out_dir / 'taxo.k2d').is_file():
+        cleanup_compressed_archives(out_dir)
         print('[kraken2_viral] Already extracted; skipping.')
         return out_dir
 
@@ -648,6 +676,7 @@ def setup_kraken2_viral(db_dir, force=False):
             if member.isfile():
                 member.name = Path(member.name).name
                 safe_tar_extract(tar, member, out_dir)
+    cleanup_compressed_archives(out_dir)
     (out_dir / '.completed').write_text(datetime.now(timezone.utc).isoformat() + '\n')
     return out_dir
 
@@ -655,6 +684,7 @@ def setup_kraken2_viral(db_dir, force=False):
 def setup_checkv(db_dir, force=False):
     out_dir = db_dir / 'checkv'
     if not force and any(out_dir.rglob('checkv_reps.dmnd')):
+        cleanup_compressed_archives(out_dir)
         print('[checkv] Already downloaded; skipping.')
         return next(out_dir.rglob('checkv_reps.dmnd')).parent.parent
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -663,6 +693,7 @@ def setup_checkv(db_dir, force=False):
             run_cmd(['checkv', 'download_database', out_dir])
             dmnd = next(out_dir.rglob('checkv_reps.dmnd'), None)
             if dmnd:
+                cleanup_compressed_archives(out_dir)
                 (out_dir / '.completed').write_text(datetime.now(timezone.utc).isoformat() + '\n')
                 return dmnd.parent.parent
         except Exception as exc:
@@ -675,6 +706,7 @@ def setup_checkv(db_dir, force=False):
     dmnd = next(out_dir.rglob('checkv_reps.dmnd'), None)
     if faa and not dmnd and shutil.which('diamond'):
         run_cmd(['diamond', 'makedb', '--in', faa, '--db', faa.with_suffix('')])
+    cleanup_compressed_archives(out_dir)
     (out_dir / '.completed').write_text(datetime.now(timezone.utc).isoformat() + '\n')
     dmnd = next(out_dir.rglob('checkv_reps.dmnd'), None)
     return dmnd.parent.parent if dmnd else out_dir
@@ -684,6 +716,7 @@ def setup_genomad(db_dir, force=False):
     out_dir = db_dir / 'genomad'
     existing = next((p for p in out_dir.glob('genomad_db*') if p.is_dir()), None)
     if not force and existing and existing.is_dir():
+        cleanup_compressed_archives(out_dir)
         print('[genomad] Already downloaded; skipping.')
         return existing
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -692,6 +725,7 @@ def setup_genomad(db_dir, force=False):
             run_cmd(['genomad', 'download-database', out_dir])
             found = next((p for p in out_dir.glob('genomad_db*') if p.is_dir()), None)
             if found and found.is_dir():
+                cleanup_compressed_archives(out_dir)
                 (out_dir / '.completed').write_text(datetime.now(timezone.utc).isoformat() + '\n')
                 return found
         except Exception as exc:
@@ -700,6 +734,7 @@ def setup_genomad(db_dir, force=False):
     tar_path = download_from_mirrors(GENOMAD_URLS, out_dir / 'genomad_db_v1.9.tar.gz')
     with tarfile.open(tar_path, 'r:gz') as tar:
         safe_tar_extractall(tar, out_dir)
+    cleanup_compressed_archives(out_dir)
     (out_dir / '.completed').write_text(datetime.now(timezone.utc).isoformat() + '\n')
     return next((p for p in out_dir.glob('genomad_db*') if p.is_dir()), out_dir / 'genomad_db')
 
@@ -771,7 +806,7 @@ def main():
     )
     parser.add_argument(
         '--preset', '--db-preset', '--db_preset', dest='preset', choices=sorted(PRESETS.keys()), default='full_viral',
-        help='Database bundle preset: full_viral (~4.0 GB, default), minimal (~1.1 GB), discovery_only (~375 MB), or genbank_complete (~18-20 GB)'
+        help='Database bundle preset: full_viral (~3.78 GB download / ~20.09 GB disk, default), minimal (~1.43 GB / ~12.35 GB disk), discovery_only (~0.71 GB / ~11.06 GB disk), or genbank_complete (~17.82 GB / ~84.01 GB disk)'
     )
     parser.add_argument(
         '--components', '--db-components', '--db_components', dest='components',
@@ -783,6 +818,10 @@ def main():
     args = parser.parse_args()
 
     db_dir = Path(args.db_dir).expanduser().resolve()
+    py_bin_dir = str(Path(sys.executable).resolve().parent)
+    current_path = os.environ.get('PATH', '')
+    if py_bin_dir and py_bin_dir not in current_path.split(os.pathsep):
+        os.environ['PATH'] = f'{py_bin_dir}{os.pathsep}{current_path}' if current_path else py_bin_dir
     selected = resolve_selected_components(args.preset, args.components)
 
     print(f'MetaNextViro Database Setup -> {db_dir}')

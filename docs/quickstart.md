@@ -99,7 +99,7 @@ Swine_Nasal_02,/data/virome/Swine_Nasal_02_R1.fastq.gz,/data/virome/Swine_Nasal_
 
 ## 4. Download and Index Reference Databases (One-Time Setup)
 
-MetaNextViro defaults to the **`full_viral`** preset (~4.0 GB compressed download), which builds ETE3 NCBI taxonomy SQLite, RefSeq viral nucleotide BLASTN, RefSeq viral protein DIAMOND, VOGDB hallmark HMMs + LCA table, Kraken2 viral index, CheckV v1.5, and geNomad v1.9 inside `--db_dir`:
+MetaNextViro defaults to the **`full_viral`** preset (~3.78 GB compressed download; ~20.09 GB installed on disk after automatic archive cleanup), which builds ETE3 NCBI taxonomy SQLite, RefSeq viral nucleotide BLASTN, RefSeq viral protein DIAMOND, VOGDB hallmark HMMs + LCA table, Kraken2 viral index, CheckV v1.5, and geNomad v1.9 inside `--db_dir`:
 
 ```bash
 nextflow run metanextviro \

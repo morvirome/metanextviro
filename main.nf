@@ -206,8 +206,9 @@ def helpMSG() {
       --db_dir                    Directory for managed databases (default: ~/.metanextviro/dbs)
       --setup_databases           Download and verify reference databases in --db_dir (runs standalone without --input)
       --auto_download_dbs         Automatically provision missing databases in --db_dir before analysis
-      --db_preset                 Database bundle: 'full_viral' (~4.0 GB, default), 'minimal' (~1.1 GB),
-                                  'discovery_only' (~0.38 GB), or 'genbank_complete' (~18.8 GB)
+      --db_preset                 Database bundle (compressed download / installed disk):
+                                  'full_viral' (~3.78 GB / ~20.09 GB, default), 'minimal' (~1.43 GB / ~12.35 GB),
+                                  'discovery_only' (~0.71 GB / ~11.06 GB), or 'genbank_complete' (~17.82 GB / ~84.01 GB)
       --db_components             Optional comma-separated component list overriding --db_preset
       --db_force                  Force rebuilding databases even if already completed
 
@@ -230,7 +231,7 @@ def helpMSG() {
       # 1. Generate a validated samplesheet from paired FASTQ reads:
       nextflow run main.nf --create_samplesheet --reads_dir ./raw_fastqs --samplesheet samplesheet.csv
 
-      # 2. One-time reference database setup (~4.0 GB full_viral default):
+      # 2. One-time reference database setup (~3.78 GB download / ~20.09 GB disk, full_viral default):
       nextflow run main.nf --setup_databases --db_dir ~/.metanextviro/dbs -profile local,conda
 
       # 3. Routine viral surveillance run (from --reads_dir or --input samplesheet):

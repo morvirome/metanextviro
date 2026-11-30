@@ -110,6 +110,26 @@ class SetupDatabasesTests(unittest.TestCase):
         manifest = json.loads((self.base / 'dbs/database_manifest.json').read_text())
         self.assertEqual(manifest['params']['taxonomy_db'], str((self.base / 'dbs/taxonomy/taxa.sqlite').resolve()))
 
+    def test_cleanup_compressed_archives_removes_top_level_tarballs_only(self):
+        comp_dir = self.base / 'dbs/checkv'
+        nested_dir = comp_dir / 'checkv-db-v1.5/genome_db'
+        nested_dir.mkdir(parents=True)
+        tarball = comp_dir / 'checkv-db-v1.5.tar.gz'
+        md5_file = comp_dir / 'checkv-db-v1.5.tar.gz.md5'
+        dmnd_file = nested_dir / 'checkv_reps.dmnd'
+        nested_gz = nested_dir / 'internal_fixture.gz'
+        tarball.write_bytes(b'abc123')
+        md5_file.write_text('deadbeef')
+        dmnd_file.write_text('dmnd')
+        nested_gz.write_bytes(b'keep')
+
+        removed = setup_db.cleanup_compressed_archives(comp_dir)
+        self.assertEqual(removed, 14)
+        self.assertFalse(tarball.exists())
+        self.assertFalse(md5_file.exists())
+        self.assertTrue(dmnd_file.is_file())
+        self.assertTrue(nested_gz.is_file())
+
     def test_cli_dry_run_exits_cleanly_without_network(self):
         proc = subprocess.run(
             [sys.executable, str(ROOT / 'bin/setup_databases.py'),
